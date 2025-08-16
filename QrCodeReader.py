@@ -1,9 +1,26 @@
 import cv2
 import sqlite3 as sl
 import datetime
+from enum import Enum
 
 DB_PATH = "./testdb.sqlite3"
 
+class Flag():
+    ERROR = 0
+    STANDBY = 1
+    SUCCESS = 2
+
+strmap = ["ERROR","STANDBY","SUCCESS"]
+colmap = [(0,0,255),(0,255,255),(0,255,0)] # little endian grr
+
+def flagToString(f):
+    return strmap[f]
+
+def flagToColor(f):
+    return colmap[f]
+
+
+status = Flag.STANDBY
 
 # sqlite3 doesn't like default datetime.datetime adapters, so we register ours
 def adaptDate(date: datetime.datetime) -> str:
@@ -67,6 +84,7 @@ def main():
 
     # Infinite loop to constantly search while active
     while True:
+        status = Flag.STANDBY
         # Below is the method to get a image of the QR code
         _, img = cap.read()
 
@@ -88,6 +106,15 @@ def main():
             if data:
                 addEntry(db_cur, data)
                 db_con.commit()
+
+                # temporary feedback
+                status = Flag.SUCCESS
+            
+        # temporary simple status display (should hook to an LED, or refactor into sound output)
+        cv2.putText(img, flagToString(status),
+                    (20, 30),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    1, flagToColor(status), 2)
 
         # Below will display the live camera feed to the Desktop
         cv2.imshow("code detector", img)
